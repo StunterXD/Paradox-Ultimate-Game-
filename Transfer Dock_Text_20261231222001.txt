@@ -1,0 +1,440 @@
+index.html
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>PARADOX — Director's Cut (Made by Jaineet)</title>
+<style>
+:root{
+  color-scheme:dark;
+  --gold:#d9bd8b;
+  --gold-bright:#f4d99b;
+  --bg:#090d12;
+  --panel:#101820eb;
+  --danger:#ef4444;
+  --safe:#22c55e;
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;width:100%;height:100%;overflow:hidden;
+  background:var(--bg);
+  font-family:'Inter',system-ui,-apple-system,Arial,sans-serif;
+  color:#f4eee3;touch-action:none;-webkit-user-select:none;user-select:none;
+}
+#game{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%}
+
+/* Damage / Caught Flash */
+#flash{
+  position:fixed;inset:0;pointer-events:none;z-index:25;opacity:0;
+  background:radial-gradient(circle,transparent 30%,rgba(220,38,38,.82) 100%);
+  transition:opacity .12s ease;
+}
+#flash.show{opacity:1}
+
+/* Top HUD */
+#top{
+  position:absolute;
+  top:max(10px,env(safe-area-inset-top));
+  left:max(10px,env(safe-area-inset-left));
+  right:max(10px,env(safe-area-inset-right));
+  display:flex;justify-content:space-between;align-items:flex-start;
+  pointer-events:none;gap:8px;z-index:10;
+}
+.panel{
+  background:var(--panel);border:1px solid #64717b88;border-radius:12px;
+  padding:8px 11px;backdrop-filter:blur(8px);box-shadow:0 5px 20px #0008;
+}
+#brand{font-weight:900;letter-spacing:3px;font-size:15px;color:var(--gold-bright)}
+#chapter{font-size:9.5px;letter-spacing:1.3px;color:#c2a77b}
+.hudRight{text-align:right;max-width:60%;line-height:1.35}
+.hudRow{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:3px;font-size:11px;font-weight:700}
+#hearts{letter-spacing:2px;font-size:13px;color:#ef4444}
+#timer{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  color:#f4d99b;background:#0a1016;padding:2px 6px;border-radius:6px;border:1px solid #574b38;
+}
+#status{font-size:11px}
+#status b{color:#e4d2ae}
+
+#hint{
+  position:absolute;left:50%;top:19.5%;transform:translateX(-50%);
+  text-align:center;max-width:90%;font-size:12.5px;color:#e7d8bb;
+  background:#101820ed;border:1px solid #a58c60;border-radius:10px;
+  padding:8px 14px;display:none;z-index:12;pointer-events:none;
+  box-shadow:0 8px 24px #0009;
+}
+#trapBanner{
+  position:absolute;left:50%;top:12.5%;transform:translateX(-50%);
+  text-align:center;max-width:92%;font-size:11px;font-weight:800;letter-spacing:.7px;
+  color:#fef3c7;background:rgba(120,53,15,.92);border:1px solid #f59e0b;border-radius:10px;
+  padding:6px 13px;display:none;z-index:14;pointer-events:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.65);
+}
+#trapBanner.danger{
+  color:#fecaca;background:rgba(127,29,29,.95);border-color:#f87171;
+}
+
+/* Modals */
+#message,#keypad,#victory,#gameover{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:min(440px,92%);text-align:center;background:#101820f7;
+  border:1px solid #9d8458;border-radius:18px;padding:20px;
+  display:none;line-height:1.5;z-index:35;box-shadow:0 20px 70px #000d;
+  max-height:calc(100dvh - 32px);overflow-y:auto;
+}
+#message strong,#keypad strong,#victory strong,#gameover strong{
+  display:block;color:var(--gold);letter-spacing:2px;font-size:11px;margin-bottom:8px;
+}
+#codeDisplay{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:26px;letter-spacing:10px;padding:10px;margin:8px 0 12px;
+  border-radius:10px;background:#090e14;border:1px solid #64717b66;color:#f4eee3;
+}
+.padGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.padGrid button{min-height:48px;font-size:17px}
+.rowBtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+
+#victory{background:radial-gradient(ellipse at top,#1a2f22,#0b0f14 70%);border-color:#4ade80}
+#gameover{background:radial-gradient(ellipse at top,#381216,#0b0f14 70%);border-color:#ef4444}
+#victory h2,#gameover h2{margin:2px 0 6px;font-size:25px;letter-spacing:3.5px}
+#victory h2{color:#86efac}
+#gameover h2{color:#f87171}
+.statGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0}
+.statCard{background:#0b1016;border:1px solid #574b38;border-radius:12px;padding:10px}
+.statCard span{display:block;font-size:10px;letter-spacing:1.2px;color:#b9aa91}
+.statCard b{font-size:18px;color:var(--gold-bright)}
+.creditLine{margin:12px 0 14px;font-size:12px;letter-spacing:2px;color:#e4d2ae;font-weight:800}
+
+/* Controls */
+#controls{
+  position:absolute;inset:auto 0 0 0;height:216px;
+  padding-bottom:env(safe-area-inset-bottom);pointer-events:none;z-index:15;
+}
+#stickZone{
+  position:absolute;
+  left:max(14px,env(safe-area-inset-left));
+  bottom:max(18px,env(safe-area-inset-bottom));
+  width:130px;height:130px;border-radius:50%;
+  background:#b7c1ca1c;border:1px solid #d6e0e877;
+  pointer-events:auto;touch-action:none;
+}
+#stick{
+  position:absolute;width:54px;height:54px;left:38px;top:38px;
+  border-radius:50%;background:#d4dce088;border:1px solid #f5f1e6bb;
+  transition:transform .04s linear;
+}
+#lookZone{
+  position:absolute;right:0;bottom:0;width:56%;height:216px;
+  pointer-events:auto;touch-action:none;
+}
+#buttons{
+  position:absolute;
+  right:max(12px,env(safe-area-inset-right));
+  bottom:max(14px,env(safe-area-inset-bottom));
+  display:grid;grid-template-columns:repeat(3,minmax(66px,1fr));
+  gap:6px;pointer-events:auto;
+}
+button{
+  border:1px solid #c6b18b88;background:#17212bf0;color:#f4eee3;
+  border-radius:11px;padding:9px 8px;font-weight:700;font-size:10.5px;
+  min-height:42px;touch-action:manipulation;cursor:pointer;
+}
+button:active{background:#65543d;transform:scale(.97)}
+#interact{background:#6c5636f5;border-color:#e2c693}
+#zoomLabel{
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:0 6px;font-size:10.5px;color:#f4d99b;background:#0b1219e8;
+  border:1px solid #7a694c;border-radius:11px;min-height:42px;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+#audioBtn{background:#1c2a36f0;border-color:#7d8b96}
+
+/* Launcher Menu */
+#menu{
+  position:fixed;inset:0;
+  background:radial-gradient(ellipse at center,#1d2631ee,#05080cf7);
+  display:flex;align-items:center;justify-content:center;
+  padding:16px;z-index:40;overflow-y:auto;
+}
+#menuCard{
+  width:min(460px,100%);
+  background:#101820;border:1px solid #8c795a;border-radius:20px;
+  padding:20px;box-shadow:0 24px 80px #000d;
+  max-height:calc(100dvh - 32px);overflow-y:auto;
+}
+.badge{
+  display:inline-block;font-size:10px;font-weight:700;letter-spacing:1.4px;
+  color:#e4d2ae;background:#26313d;border:1px solid #8c795a88;
+  border-radius:999px;padding:4px 10px;margin-bottom:8px;
+}
+h1{font-size:30px;letter-spacing:5px;margin:0;color:#e4d2ae;line-height:1.1}
+#subtitle{color:#b9aa91;font-size:11px;letter-spacing:2px;margin:4px 0 4px;text-transform:uppercase}
+.maker{font-size:11px;letter-spacing:1.8px;color:var(--gold);font-weight:700;margin-bottom:10px}
+#menu p{color:#d0d2d3;font-size:12.5px;line-height:1.45;margin:0 0 10px}
+.patchBox{
+  background:#0a1016;border:1px solid #33404c;border-radius:12px;
+  padding:10px 12px;margin:8px 0 12px;text-align:left;
+}
+.patchBox h2{margin:0 0 5px;font-size:10.5px;letter-spacing:1.5px;color:var(--gold);text-transform:uppercase}
+.patchBox ul{margin:0;padding-left:16px;color:#cfd4d8;font-size:11.5px;line-height:1.45}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 12px}
+.choices button{padding:11px 5px;min-width:0}
+.choices button.selected{outline:2px solid var(--gold);background:#433b30;border-color:#e4d2ae}
+#start{
+  width:100%;padding:15px;font-size:14px;letter-spacing:1.4px;
+  background:linear-gradient(135deg,#8c6e42,#5c4729);
+  border:1px solid #e4d2ae;color:#fff8ea;
+  box-shadow:0 8px 24px #0008;
+}
+#foot{font-size:10px;color:#8d989e;text-align:center;margin-top:10px}
+
+@media(min-width:860px){
+  #buttons{grid-template-columns:repeat(4,auto)}
+  #stickZone{left:28px;bottom:28px}
+  #buttons{right:28px;bottom:28px}
+}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="flash"></div>
+<div id="trapBanner"></div>
+
+<div id="top">
+  <div class="panel">
+    <div id="brand">PARADOX</div>
+    <div id="chapter">DIRECTOR'S CUT · 5 ZONES</div>
+  </div>
+  <div class="panel hudRight">
+    <div class="hudRow">
+      <span id="hearts" aria-label="Integrity">♥♥♥</span>
+      <span id="timer">04:30</span>
+    </div>
+    <div id="status">
+      CHAR: <b id="who">BOB</b> · <span id="obj">Read Edgar's letter &amp; take the key</span>
+    </div>
+  </div>
+</div>
+
+<div id="hint"></div>
+
+<div id="message">
+  <strong id="msgTitle">EDGAR BLACKWOOD</strong>
+  <span id="msgText"></span>
+  <div class="rowBtns" style="margin-top:14px"><button id="closeMsg">CONTINUE</button></div>
+</div>
+
+<div id="keypad">
+  <strong id="padTitle">HALLWAY DOOR LOCK</strong>
+  <div id="padSub" style="font-size:12px;color:#c9b99b">Enter the 4-digit code.</div>
+  <div id="codeDisplay">----</div>
+  <div class="padGrid" id="padGrid"></div>
+  <div class="rowBtns">
+    <button id="padClear">CLEAR</button>
+    <button id="padSubmit" style="background:#6c5636">UNLOCK</button>
+    <button id="padClose">CANCEL</button>
+  </div>
+</div>
+
+<div id="victory">
+  <strong>PARADOX · DIRECTOR'S CUT FINALE</strong>
+  <h2>ESCAPED!</h2>
+  <p style="font-size:13px;color:#e0dcd4;margin:6px 0 10px">
+    With the <b>Car Key</b>, <b>Battery</b>, and <b>Fuel Can</b> loaded, the getaway engine roars to life. You smash through the shutter and escape Edgar Blackwood's mansion!
+  </p>
+  <div class="statGrid">
+    <div class="statCard"><span>TIME LEFT</span><b id="statTime">00:00</b></div>
+    <div class="statCard"><span>INTEGRITY LEFT</span><b id="statHearts">♥♥♥</b></div>
+  </div>
+  <div class="creditLine">MADE BY JAINEET</div>
+  <div class="rowBtns">
+    <button id="playAgain" style="width:100%;background:linear-gradient(135deg,#2e7d47,#1b4d2b);border-color:#86efac">PLAY AGAIN</button>
+  </div>
+</div>
+
+<div id="gameover">
+  <strong id="goSub">INTEGRITY DEPLETED</strong>
+  <h2 id="goTitle">TRAPPED</h2>
+  <p id="goDesc" style="font-size:13px;color:#e0dcd4;margin:6px 0 12px">
+    Use <b>ZOOM −</b> or pinch out to scout traps and guard vision cones!
+  </p>
+  <div class="rowBtns" style="flex-direction:column">
+    <button id="retryRoomBtn" style="width:100%;background:linear-gradient(135deg,#8c6e42,#5c4729);border-color:#e4d2ae">RETRY ROOM</button>
+    <button id="retryBtn" style="width:100%;background:linear-gradient(135deg,#991b1b,#5c1111);border-color:#f87171">FULL RESTART</button>
+  </div>
+</div>
+
+<div id="controls">
+  <div id="stickZone"><div id="stick"></div></div>
+  <div id="lookZone"></div>
+  <div id="buttons">
+    <button id="switch">SWITCH</button>
+    <button id="pov">POV: 3RD</button>
+    <button id="audioBtn">SFX: ON</button>
+    <button id="zoomOut">ZOOM −</button>
+    <span id="zoomLabel">Z:1.0x</span>
+    <button id="zoomIn">ZOOM +</button>
+    <button id="inspect">INSPECT</button>
+    <button id="interact" style="grid-column:span 2">INTERACT</button>
+  </div>
+</div>
+
+<div id="menu">
+  <div id="menuCard">
+    <div class="badge">DIRECTOR'S CUT · 5 INTERCONNECTED ZONES</div>
+    <h1>PARADOX</h1>
+    <div id="subtitle">THE MYSTERY OF EDGAR BLACKWOOD</div>
+    <div class="maker">MADE BY JAINEET</div>
+    <p>Choose your starting character. Switch anytime with <b>SWITCH</b> without teleporting. Zoom freely to scout traps &amp; guards.</p>
+    <div class="patchBox">
+      <h2>What's Inside</h2>
+      <ul>
+        <li><b>1 · Bedroom:</b> Read Edgar's letter (<b>2028</b>), grab the key, unlock the <b>MADE BY JAINEET</b> door.</li>
+        <li><b>2 · Trap Hallway:</b> Stay on green tiles (red/amber flash 0.55s). Unlock end door (<b>2028</b>).</li>
+        <li><b>3 · Archive Room:</b> Crate (<b>BOB</b>), ledger (<b>LUCIA→49</b>), vent (<b>JOHNNY→17</b>), safe (<b>4917</b>).</li>
+        <li><b>4 · Grand Downstairs Hall:</b> Dodge <b>2 patrolling guards</b> with vision cones! Find <b>Guard Memo (73)</b> &amp; <b>Mechanic's Log (14)</b> to unlock Garage (<b>7314</b>).</li>
+        <li><b>5 · Escape Garage:</b> Collect <b>Car Key</b>, <b>Battery</b> &amp; <b>Fuel Can</b> to start the Getaway Car and break out!</li>
+      </ul>
+    </div>
+    <div class="choices">
+      <button class="selected" data-char="BOB">BOB<br><small>STRONG</small></button>
+      <button data-char="LUCIA">LUCIA<br><small>GENIUS</small></button>
+      <button data-char="JOHNNY">JOHNNY<br><small>AGILE</small></button>
+    </div>
+    <button id="start">&#9654;&nbsp; ENTER THE MANSION</button>
+    <div id="foot">Mobile-first WebGL 3D · Touch, Pinch Zoom &amp; Desktop (WASD / E / Wheel)</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+  const el = id => document.getElementById(id);
+  const root = el('game');
+
+  // ---------- Web Audio API Sound Effects ----------
+  let audioCtx = null, audioOn = true, stepTimer = 0;
+  function ensureAudio(){
+    if(!audioOn) return null;
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(AC) audioCtx = new AC();
+    }
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+    return audioCtx;
+  }
+  function tone(freq, dur, type='sine', vol=0.06, slideTo=null){
+    const ctx = ensureAudio();
+    if(!ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, ctx.currentTime);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + dur);
+    g.gain.setValueAtTime(vol, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur + 0.02);
+  }
+  const sfxClick = () => tone(520, 0.06, 'triangle', 0.05);
+  const sfxBeep = () => tone(760, 0.06, 'sine', 0.045);
+  const sfxWarn = () => tone(440, 0.08, 'square', 0.03, 520);
+  const sfxError = () => { tone(150, 0.25, 'sawtooth', 0.075, 85); setTimeout(() => tone(115, 0.2, 'square', 0.06, 70), 110); };
+  const sfxCaught = () => {
+    tone(660, 0.16, 'sawtooth', 0.09, 440);
+    setTimeout(() => tone(440, 0.18, 'sawtooth', 0.09, 220), 150);
+    setTimeout(() => tone(180, 0.35, 'square', 0.08, 90), 320);
+  };
+  const sfxStep = () => tone(92 + Math.random()*22, 0.045, 'triangle', 0.02, 52);
+  const sfxPickup = () => { tone(523,0.12,'sine',0.06); setTimeout(()=>tone(659,0.14,'sine',0.06),80); setTimeout(()=>tone(784,0.22,'sine',0.07),160); };
+  const sfxDoor = () => { tone(135,0.4,'sawtooth',0.05,80); setTimeout(()=>tone(100,0.3,'triangle',0.04,65),150); };
+  const sfxEngine = () => {
+    tone(65, 0.45, 'sawtooth', 0.09, 130);
+    setTimeout(() => tone(120, 0.55, 'sawtooth', 0.08, 95), 300);
+    setTimeout(() => tone(95, 0.7, 'sawtooth', 0.07, 180), 650);
+  };
+  const sfxVictory = () => [261.63,329.63,392.00,523.25].forEach((f,i)=>setTimeout(()=>tone(f,0.6,'triangle',0.07),i*110));
+
+  // ---------- Material & Geometry Helpers ----------
+  function mat(color, rough=0.88, metal=0.05, emissive=0x000000, emissiveIntensity=0){
+    return new THREE.MeshStandardMaterial({color, roughness:rough, metalness:metal, emissive, emissiveIntensity});
+  }
+  function box(parent, name, pos, size, material){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(...size), material);
+    m.name = name; m.position.set(...pos); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+  }
+
+  // ---------- Procedural Canvas Textures ----------
+  function makeWoodTexture(base='#4a3222', grain='#2f1f15'){
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0,0,256,256);
+    for(let y=0; y<256; y+=32){
+      x.fillStyle = (y%64===0) ? base : '#432d1f'; x.fillRect(0,y,256,31);
+      x.fillStyle = '#1f140d'; x.fillRect(0,y+31,256,1);
+      for(let i=0; i<16; i++){ x.fillStyle = grain; x.globalAlpha = 0.22; x.fillRect(0, y+Math.random()*28, 256, 1+Math.random()*2); }
+      x.globalAlpha = 1;
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3,3); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function makeWallTexture(base='#585148', accent='#464038'){
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0,0,256,256);
+    for(let r=0; r<16; r++){
+      const off = (r%2)*32;
+      for(let col=-1; col<5; col++){ x.fillStyle = ((r+col)%3===0) ? accent : base; x.fillRect(col*64+off+2, r*16+2, 60, 12); }
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2,2); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function makeStoneTexture(tint='#241b1c'){
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d'); x.fillStyle = tint; x.fillRect(0,0,256,256);
+    for(let r=0; r<8; r++){
+      for(let col=0; col<8; col++){
+        const v = 34 + ((r*13 + col*7) % 18);
+        x.fillStyle = `rgb(${v+6},${v+4},${v+6})`; x.fillRect(col*32+2, r*32+2, 28, 28);
+      }
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4,4); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function makeRugTexture(){
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const x = c.getContext('2d'); x.fillStyle = '#5c2824'; x.fillRect(0,0,256,256);
+    x.strokeStyle = '#c9a362'; x.lineWidth = 10; x.strokeRect(14,14,228,228);
+    x.strokeStyle = '#2c1816'; x.lineWidth = 6; x.strokeRect(32,32,192,192);
+    x.fillStyle = '#78362e'; x.beginPath(); x.moveTo(128,48); x.lineTo(208,128); x.lineTo(128,208); x.lineTo(48,128); x.closePath(); x.fill();
+    x.strokeStyle = '#d4b071'; x.lineWidth = 4; x.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function makeSignTexture(text, sub='', bg='#1b1510', border='#c8a86b'){
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+    const ctx = c.getContext('2d'); ctx.fillStyle = bg; ctx.fillRect(0,0,c.width,c.height);
+    ctx.strokeStyle = border; ctx.lineWidth = 10; ctx.strokeRect(14,14,c.width-28,c.height-28);
+    ctx.fillStyle = '#f4dfad'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '700 66px system-ui,Arial,sans-serif'; ctx.fillText(text.toUpperCase(), c.width/2, sub?102:128);
+    if(sub){ ctx.fillStyle = '#c9b084'; ctx.font = '600 32px system-ui,Arial,sans-serif'; ctx.fillText(sub, c.width/2, 176); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
+  }
+
+  // ---------- Game State ----------
+  const TOTAL_TIME = 270; // 4:30
+  const HALL_PASSWORD = '2028', SAFE_PASSWORD = '4917', GARAGE_PASSWORD = '7314';
+  const chars = ['BOB','LUCIA','JOHNNY'], actors = {};
+
+  let scene, camera, renderer, clock, player, active = 'BOB', started = false, built = false;
+  let integrity = 3, timeLeft = TOTAL_TIME, victoryShown = false, gameOver = false, caughtMode = false;
+  let shakeTime = 0, trapCooldown = 0, invulnTime = 0, warnTick = 0;
+  let zoomFactor = 1.0, targetZoom = 1.0, activePinchDist = null;
+  let move = {x:0, y:0}, keys = {}, lookPointer = null, stickPointer = null, lastX = 0, lastY = 0;
+  let yaw = 0, pitch = 0, near = null, firstPerson = false, colliders = [];
+
+  // Progression flags
+  let letterRead = false, hasKey = false, doorOpen = false, hallUnlocked = false;
+  let luciaClueFound = false, johnnyClueFound = false, crateMoved = false, safeUnlocked = false;
+  let memoFound = false, logFound = false, garageUnlocked = false;
+  let hasCarKey = false, hasBattery = false, hasFuel = false, shutterOpen = false;
+  let enteredCode = '', padMode = 'hall';
+
+  let trapTiles = [], guards = [], coverPillars = [];
+
+  function formatTime(sec){
